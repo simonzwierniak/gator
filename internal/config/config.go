@@ -9,56 +9,63 @@ import (
 const configFileName = ".gatorconfig.json"
 
 type Config struct {
-	DBUrl           string `json:"db_url"`
+	DBURL           string `json:"db_url"`
 	CurrentUserName string `json:"current_user_name"`
 }
 
-func getConfigFilePath() (string, error) {
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	path := filepath.Join(homeDir, configFileName)
-	return path, nil
-}
-
-func write(cfg Config) error {
-	data, err := json.Marshal(cfg)
-	if err != nil {
-		return err
-	}
-	homePath, err := getConfigFilePath()
-	if err != nil {
-		return err
-	}
-	err = os.WriteFile(homePath, []byte(data), 0666)
-	if err != nil {
-		return err
-	}
-	return nil
+func (cfg *Config) SetUser(userName string) error {
+	cfg.CurrentUserName = userName
+	return write(*cfg)
 }
 
 func Read() (Config, error) {
-	homePath, err := getConfigFilePath()
+	fullPath, err := getConfigFilePath()
 	if err != nil {
 		return Config{}, err
 	}
-	data, err := os.ReadFile(homePath)
+
+	file, err := os.Open(fullPath)
 	if err != nil {
 		return Config{}, err
 	}
-	var config Config
-	if err := json.Unmarshal(data, &config); err != nil {
-		return config, err
+	defer file.Close()
+
+	decoder := json.NewDecoder(file)
+	cfg := Config{}
+	err = decoder.Decode(&cfg)
+	if err != nil {
+		return Config{}, err
 	}
-	return config, nil
+
+	return cfg, nil
 }
 
-func (cfg *Config) SetUser(username string) error {
-	cfg.CurrentUserName = username
-	err := write(*cfg)
+func getConfigFilePath() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	fullPath := filepath.Join(home, configFileName)
+	return fullPath, nil
+}
+
+func write(cfg Config) error {
+	fullPath, err := getConfigFilePath()
 	if err != nil {
 		return err
 	}
+
+	file, err := os.Create(fullPath)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	encoder := json.NewEncoder(file)
+	err = encoder.Encode(cfg)
+	if err != nil {
+		return err
+	}
+
 	return nil
 }
